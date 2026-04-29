@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MGM Contracting — Design Variations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Serif:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #0b1b30; font-family: "Inter", system-ui, sans-serif; color: #fff; }
+  .canvas { min-height: 100vh; }
+  .hdr {
+    padding: 28px 40px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+  }
+  .hdr h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .hdr .sub {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11px;
+    color: rgba(255,255,255,0.55);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+  .toolbar { display: flex; gap: 10px; align-items: center; font-size: 13px; color: rgba(255,255,255,0.7); }
+  .toolbar kbd { font-family: "IBM Plex Mono", monospace; font-size: 11px; padding: 3px 7px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.14); border-radius: 3px; }
+
+  .stage {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 24px;
+  }
+  .artboard {
+    position: relative;
+    background: #fff;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.12);
+    display: flex;
+    flex-direction: column;
+  }
+  .ab-head {
+    padding: 16px 20px;
+    background: #0f2540;
+    color: white;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    flex-shrink: 0;
+  }
+  .ab-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .ab-tag .chip {
+    width: 28px; height: 28px; border-radius: 4px; background: #b23a3a; display: grid; place-items: center; font-family: "IBM Plex Mono", monospace; font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+  }
+  .ab-name { font-weight: 600; font-size: 14px; }
+  .ab-desc { font-family: "IBM Plex Mono", monospace; font-size: 10px; letter-spacing: 0.1em; color: rgba(255,255,255,0.55); text-transform: uppercase; margin-top: 2px; }
+  .ab-open {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: white;
+    cursor: pointer;
+    transition: background 0.15s ease;
+    font-family: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ab-open:hover { background: rgba(255,255,255,0.14); }
+  .ab-body {
+    position: relative;
+    background: #f6f7f9;
+    height: 820px;
+  }
+  .ab-body iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    display: block;
+  }
+  .notes {
+    padding: 14px 20px;
+    background: #fafbfc;
+    border-top: 1px solid #e2e5ea;
+    color: #4a5567;
+    font-size: 12px;
+    line-height: 1.5;
+    flex-shrink: 0;
+  }
+  .notes strong { color: #0b1b30; font-weight: 600; }
+  .notes ul { margin: 4px 0 0; padding-left: 16px; }
+  .notes li { margin: 2px 0; }
+
+  @media (max-width: 1200px) {
+    .stage { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="hdr">
+    <div>
+      <h1>MGM Contracting — Website, two directions</h1>
+      <div class="sub">Full multi-page site · Home · Commercial · Residential · Projects · Insights · Contact</div>
+    </div>
+    <div class="toolbar">
+      <span>Open a variation to navigate fully</span>
+      <kbd>A</kbd><kbd>B</kbd>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="artboard">
+      <div class="ab-head">
+        <div class="ab-tag">
+          <div class="chip">A</div>
+          <div>
+            <div class="ab-name">Variant A — Classic Contractor</div>
+            <div class="ab-desc">Inter · Navy + Brick · Sharp corners, tight grid</div>
+          </div>
+        </div>
+        <a class="ab-open" href="mgm-variant-a.html" target="_blank">Open full site →</a>
+      </div>
+      <div class="ab-body">
+        <iframe src="mgm-variant-a.html" title="Variant A" loading="lazy"></iframe>
+      </div>
+      <div class="notes">
+        <strong>Direction:</strong> Dependable, structured, confident. Inter throughout with monospace eyebrows for trade specificity. Works top-to-bottom as a full marketing site with working routing.
+        <ul>
+          <li>Navy #0F2540 primary, brick red #B23A3A accent</li>
+          <li>Multi-step lead form · filterable projects · working mobile nav</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="artboard">
+      <div class="ab-head">
+        <div class="ab-tag">
+          <div class="chip" style="background:#234a76">B</div>
+          <div>
+            <div class="ab-name">Variant B — Editorial Serif</div>
+            <div class="ab-desc">IBM Plex Serif headings · Same palette · Uppercase buttons</div>
+          </div>
+        </div>
+        <a class="ab-open" href="mgm-variant-b.html" target="_blank">Open full site →</a>
+      </div>
+      <div class="ab-body">
+        <iframe src="mgm-variant-b.html" title="Variant B" loading="lazy"></iframe>
+      </div>
+      <div class="notes">
+        <strong>Direction:</strong> Same structure, more upmarket. Serif display type signals commercial/government sophistication without losing contractor honesty. Identical content and interactions.
+        <ul>
+          <li>IBM Plex Serif display · tighter radius · uppercase CTAs</li>
+          <li>Best for winning larger commercial / institutional work</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
