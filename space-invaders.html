@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Smiley Invaders</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #05050f;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #eafcff;
+  }
+  #game-wrap {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at top, #10142b 0%, #05050f 70%);
+  }
+  canvas {
+    display: block;
+    background: transparent;
+    touch-action: none;
+  }
+  #hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: max(10px, env(safe-area-inset-top)) 16px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    pointer-events: none;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    z-index: 5;
+  }
+  #hud .stat { display: flex; flex-direction: column; gap: 2px; }
+  #hud .label { font-size: 10px; opacity: 0.6; font-weight: 600; text-transform: uppercase; }
+  #overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: rgba(2,2,10,0.86);
+    text-align: center;
+    padding: 24px;
+    z-index: 10;
+  }
+  #overlay.hidden { display: none; }
+  #overlay h1 {
+    font-size: 38px;
+    margin: 0;
+    text-shadow: 0 0 18px rgba(120,220,255,0.6);
+  }
+  #overlay p { margin: 0; font-size: 15px; opacity: 0.85; max-width: 320px; line-height: 1.5; }
+  #overlay .big-emoji { font-size: 64px; line-height: 1; }
+  button.primary {
+    appearance: none;
+    border: none;
+    border-radius: 999px;
+    padding: 16px 38px;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    background: linear-gradient(135deg, #5ad1ff, #7c5cff);
+    color: #07071a;
+    box-shadow: 0 8px 30px rgba(124,92,255,0.45);
+    cursor: pointer;
+  }
+  button.primary:active { transform: scale(0.96); }
+  #level-banner {
+    position: fixed;
+    top: 50%;
+    left: 0;
+    right: 0;
+    transform: translateY(-50%);
+    text-align: center;
+    font-size: 30px;
+    font-weight: 800;
+    opacity: 0;
+    pointer-events: none;
+    text-shadow: 0 0 20px rgba(120,220,255,0.7);
+    z-index: 6;
+    transition: opacity 0.3s ease;
+  }
+  #level-banner.show { opacity: 1; }
+  #hint {
+    position: fixed;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    opacity: 0.55;
+    pointer-events: none;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game"></canvas>
+</div>
+
+<div id="hud">
+  <div class="stat"><span class="label">Score</span><span id="score">0</span></div>
+  <div class="stat" style="text-align:center"><span class="label">Level</span><span id="level">1</span></div>
+  <div class="stat" style="text-align:right"><span class="label">Lives</span><span id="lives">❤️❤️❤️</span></div>
+</div>
+
+<div id="level-banner"></div>
+<div id="hint">Swipe left / right to move &middot; Tap to fire</div>
+
+<div id="overlay">
+  <div class="big-emoji">😊👾</div>
+  <h1>Smiley Invaders</h1>
+  <p>Swipe left or right anywhere on screen to steer your ship. Tap to fire. Clear all 3 levels before the smileys reach you!</p>
+  <button class="primary" id="start-btn">Start Game</button>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const overlay = document.getElementById("overlay");
+  const startBtn = document.getElementById("start-btn");
+  const scoreEl = document.getElementById("score");
+  const levelEl = document.getElementById("level");
+  const livesEl = document.getElementById("lives");
+  const levelBanner = document.getElementById("level-banner");
+
+  let DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  let W = 0, H = 0;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  const LEVEL_CONFIG = [
+    null,
+    { rows: 3, cols: 6, speed: 38, dropAmount: 22, shotChance: 0.0005, emoji: "😊" },
+    { rows: 4, cols: 7, speed: 52, dropAmount: 24, shotChance: 0.0006, emoji: "😏" },
+    { rows: 5, cols: 8, speed: 68, dropAmount: 26, shotChance: 0.0007, emoji: "😈" },
+  ];
+  const MAX_LEVEL = 3;
+
+  let state = "idle"; // idle | playing | levelup | gameover | win
+  let score = 0;
+  let lives = 3;
+  let level = 1;
+
+  let player, invaders, bullets, enemyBullets, particles;
+  let invaderDir = 1;
+  let invaderSpeed = 38; // px/sec horizontal
+  let lastTime = 0;
+  let fireCooldown = 0;
+
+  function resetPlayer() {
+    player = {
+      x: W / 2,
+      y: H - Math.max(70, H * 0.1),
+      w: Math.min(56, W * 0.13),
+      h: 34,
+      targetX: W / 2,
+    };
+  }
+
+  function buildInvaders(cfg) {
+    const arr = [];
+    const marginX = Math.max(24, W * 0.08);
+    const usableW = W - marginX * 2;
+    const cellW = usableW / cfg.cols;
+    const cellH = Math.min(54, H * 0.06);
+    const startY = Math.max(70, H * 0.12);
+    const size = Math.min(cellW * 0.8, 40);
+
+    for (let r = 0; r < cfg.rows; r++) {
+      for (let c = 0; c < cfg.cols; c++) {
+        arr.push({
+          x: marginX + cellW * c + cellW / 2,
+          y: startY + cellH * r,
+          alive: true,
+          size: size,
+          row: r,
+          col: c,
+        });
+      }
+    }
+    return arr;
+  }
+
+  function startLevel(n) {
+    level = n;
+    const cfg = LEVEL_CONFIG[n];
+    invaders = buildInvaders(cfg);
+    invaderDir = 1;
+    invaderSpeed = cfg.speed;
+    bullets = [];
+    enemyBullets = [];
+    particles = [];
+    resetPlayer();
+    levelEl.textContent = String(n);
+    showLevelBanner(`Level ${n}`);
+    state = "playing";
+  }
+
+  function showLevelBanner(text) {
+    levelBanner.textContent = text;
+    levelBanner.classList.add("show");
+    setTimeout(() => levelBanner.classList.remove("show"), 1100);
+  }
+
+  function startGame() {
+    score = 0;
+    lives = 3;
+    scoreEl.textContent = "0";
+    livesEl.textContent = "❤️❤️❤️";
+    overlay.classList.add("hidden");
+    startLevel(1);
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  function endGame(won) {
+    state = won ? "win" : "gameover";
+    overlay.classList.remove("hidden");
+    overlay.innerHTML = `
+      <div class="big-emoji">${won ? "🏆😊" : "💥😵"}</div>
+      <h1>${won ? "You Win!" : "Game Over"}</h1>
+      <p>Score: <strong>${score}</strong>${won ? "" : ` &middot; Reached Level ${level}`}</p>
+      <button class="primary" id="start-btn">${won ? "Play Again" : "Try Again"}</button>
+    `;
+    document.getElementById("start-btn").addEventListener("click", startGame, { once: true });
+  }
+
+  // ---------- Input: swipe to move, tap to fire ----------
+  let touchStartX = null;
+  let touchStartY = null;
+  let touchStartTime = 0;
+  let touchMoved = false;
+  let lastTouchX = null;
+  const SWIPE_TAP_THRESHOLD = 12; // px
+  const SWIPE_SENSITIVITY = 1.0;
+
+  function pointerDown(x, y) {
+    touchStartX = x;
+    touchStartY = y;
+    lastTouchX = x;
+    touchStartTime = performance.now();
+    touchMoved = false;
+  }
+
+  function pointerMove(x, y) {
+    if (touchStartX === null) return;
+    const dx = x - lastTouchX;
+    if (Math.abs(x - touchStartX) > SWIPE_TAP_THRESHOLD || Math.abs(y - touchStartY) > SWIPE_TAP_THRESHOLD) {
+      touchMoved = true;
+    }
+    if (state === "playing" && player) {
+      player.targetX += dx * SWIPE_SENSITIVITY;
+      player.targetX = Math.max(player.w / 2 + 6, Math.min(W - player.w / 2 - 6, player.targetX));
+    }
+    lastTouchX = x;
+  }
+
+  function pointerUp() {
+    const dt = performance.now() - touchStartTime;
+    if (!touchMoved && dt < 400 && state === "playing") {
+      fireBullet();
+    } else if (state === "gameover" || state === "win") {
+      // overlay button handles restart
+    }
+    touchStartX = null;
+    touchStartY = null;
+  }
+
+  canvas.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    pointerDown(t.clientX, t.clientY);
+  }, { passive: false });
+
+  canvas.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    const t = e.changedTouches[0];
+    pointerMove(t.clientX, t.clientY);
+  }, { passive: false });
+
+  canvas.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    pointerUp();
+  }, { passive: false });
+
+  // Mouse support for desktop testing
+  let mouseDown = false;
+  canvas.addEventListener("mousedown", (e) => {
+    mouseDown = true;
+    pointerDown(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("mousemove", (e) => {
+    if (!mouseDown) return;
+    pointerMove(e.clientX, e.clientY);
+  });
+  window.addEventListener("mouseup", () => {
+    if (!mouseDown) return;
+    mouseDown = false;
+    pointerUp();
+  });
+
+  // Keyboard support for desktop testing
+  const keys = {};
+  window.addEventListener("keydown", (e) => {
+    keys[e.code] = true;
+    if (e.code === "Space" && state === "playing") fireBullet();
+  });
+  window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+  function fireBullet() {
+    if (fireCooldown > 0) return;
+    fireCooldown = 0.28;
+    bullets.push({ x: player.x, y: player.y - player.h / 2, vy: -520 });
+  }
+
+  startBtn.addEventListener("click", startGame, { once: true });
+
+  // ---------- Game loop ----------
+  function loop(t) {
+    const dt = Math.min(0.05, (t - lastTime) / 1000);
+    lastTime = t;
+
+    if (state === "playing") {
+      update(dt);
+    }
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  function update(dt) {
+    // keyboard fallback movement
+    if (keys["ArrowLeft"]) player.targetX -= 320 * dt;
+    if (keys["ArrowRight"]) player.targetX += 320 * dt;
+    player.targetX = Math.max(player.w / 2 + 6, Math.min(W - player.w / 2 - 6, player.targetX));
+
+    // smooth player movement toward target
+    player.x += (player.targetX - player.x) * Math.min(1, dt * 14);
+
+    if (fireCooldown > 0) fireCooldown -= dt;
+
+    // bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      b.y += b.vy * dt;
+      if (b.y < -20) bullets.splice(i, 1);
+    }
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+      const b = enemyBullets[i];
+      b.y += b.vy * dt;
+      if (b.y > H + 20) enemyBullets.splice(i, 1);
+    }
+
+    // invaders movement
+    const cfg = LEVEL_CONFIG[level];
+    const alive = invaders.filter((inv) => inv.alive);
+    if (alive.length === 0) {
+      if (level >= MAX_LEVEL) {
+        endGame(true);
+      } else {
+        state = "levelup";
+        setTimeout(() => startLevel(level + 1), 700);
+      }
+      return;
+    }
+
+    let minX = Infinity, maxX = -Infinity;
+    for (const inv of alive) {
+      minX = Math.min(minX, inv.x - inv.size / 2);
+      maxX = Math.max(maxX, inv.x + inv.size / 2);
+    }
+
+    let hitEdge = false;
+    const dx = invaderDir * invaderSpeed * dt;
+    if (minX + dx < 8 || maxX + dx > W - 8) hitEdge = true;
+
+    if (hitEdge) {
+      invaderDir *= -1;
+      for (const inv of invaders) {
+        if (inv.alive) inv.y += cfg.dropAmount;
+      }
+      invaderSpeed += 2.5; // speed up slightly each drop
+    } else {
+      for (const inv of invaders) {
+        if (inv.alive) inv.x += dx;
+      }
+    }
+
+    // enemy fire
+    for (const inv of alive) {
+      if (Math.random() < cfg.shotChance) {
+        enemyBullets.push({ x: inv.x, y: inv.y + inv.size / 2, vy: 220 + level * 30 });
+      }
+      // reached player line -> lose a life / game over
+      if (inv.y + inv.size / 2 > player.y - player.h) {
+        loseLife(true);
+        return;
+      }
+    }
+
+    // bullet vs invader collision
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      const b = bullets[i];
+      for (const inv of invaders) {
+        if (!inv.alive) continue;
+        const r = inv.size / 2;
+        if (Math.abs(b.x - inv.x) < r && Math.abs(b.y - inv.y) < r) {
+          inv.alive = false;
+          bullets.splice(i, 1);
+          spawnParticles(inv.x, inv.y);
+          score += 10 * level;
+          scoreEl.textContent = String(score);
+          break;
+        }
+      }
+    }
+
+    // enemy bullet vs player
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+      const b = enemyBullets[i];
+      if (
+        Math.abs(b.x - player.x) < player.w / 2 + 4 &&
+        Math.abs(b.y - player.y) < player.h / 2 + 4
+      ) {
+        enemyBullets.splice(i, 1);
+        loseLife(false);
+        return;
+      }
+    }
+
+    // particles
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+  }
+
+  function spawnParticles(x, y) {
+    for (let i = 0; i < 8; i++) {
+      const a = (Math.PI * 2 * i) / 8;
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * 90,
+        vy: Math.sin(a) * 90,
+        life: 0.4,
+        maxLife: 0.4,
+      });
+    }
+  }
+
+  function loseLife(wipeWave) {
+    lives -= 1;
+    livesEl.textContent = "❤️".repeat(Math.max(0, lives));
+    if (lives <= 0) {
+      endGame(false);
+      return;
+    }
+    // brief reset of positions for this level
+    const cfg = LEVEL_CONFIG[level];
+    bullets = [];
+    enemyBullets = [];
+    if (wipeWave) {
+      invaders = buildInvaders(cfg);
+      invaderDir = 1;
+      invaderSpeed = cfg.speed;
+    }
+    resetPlayer();
+    showLevelBanner("💥 -1 Life");
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+
+    // starfield background
+    drawStars();
+
+    if (state === "playing" || state === "levelup") {
+      drawPlayer();
+      drawBullets();
+      drawInvaders();
+      drawParticles();
+    }
+  }
+
+  let stars = null;
+  function ensureStars() {
+    if (stars && stars.length) return;
+    stars = [];
+    for (let i = 0; i < 70; i++) {
+      stars.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: Math.random() * 1.6 + 0.3,
+        a: Math.random() * 0.6 + 0.2,
+      });
+    }
+  }
+  function drawStars() {
+    ensureStars();
+    ctx.save();
+    for (const s of stars) {
+      ctx.globalAlpha = s.a;
+      ctx.fillStyle = "#9fdcff";
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.font = `${player.w}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(90,209,255,0.85)";
+    ctx.shadowBlur = 14;
+    ctx.fillText("🚀", 0, 0);
+    ctx.restore();
+  }
+
+  function drawBullets() {
+    ctx.save();
+    ctx.fillStyle = "#5ad1ff";
+    ctx.shadowColor = "#5ad1ff";
+    ctx.shadowBlur = 8;
+    for (const b of bullets) {
+      ctx.fillRect(b.x - 2, b.y - 10, 4, 14);
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ff5a7a";
+    ctx.shadowColor = "#ff5a7a";
+    ctx.shadowBlur = 8;
+    for (const b of enemyBullets) {
+      ctx.fillRect(b.x - 2, b.y - 8, 4, 12);
+    }
+    ctx.restore();
+  }
+
+  function drawInvaders() {
+    const cfg = LEVEL_CONFIG[level];
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const inv of invaders) {
+      if (!inv.alive) continue;
+      ctx.font = `${inv.size}px sans-serif`;
+      ctx.fillText(cfg.emoji, inv.x, inv.y);
+    }
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    ctx.save();
+    for (const p of particles) {
+      const t = p.life / p.maxLife;
+      ctx.globalAlpha = t;
+      ctx.fillStyle = "#ffd76a";
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3 * t + 1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // initial idle render
+  resetPlayer();
+  invaders = [];
+  bullets = [];
+  enemyBullets = [];
+  particles = [];
+  render();
+  window.addEventListener("resize", () => {
+    stars = null;
+    if (player) {
+      player.y = H - Math.max(70, H * 0.1);
+      player.targetX = Math.max(player.w / 2 + 6, Math.min(W - player.w / 2 - 6, player.targetX));
+    }
+  });
+})();
+</script>
+</body>
+</html>
